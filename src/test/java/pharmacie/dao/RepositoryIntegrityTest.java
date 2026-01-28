@@ -195,11 +195,11 @@ class RepositoryIntegrityTest {
 
     @Test
     void neDetruitPasUneCategorieSiSesMedicamentsSontCommandes() {
-        Categorie c = categorieRepository.findById(1).orElseThrow();
-        // La catégorie avec code 1 dans le jeu de données de test a 10 médicaments
+        Categorie c = categorieRepository.findById(98).orElseThrow();
+        // La catégorie avec code 98 dans le jeu de données de test a 7 médicaments
 
         int combienDeMedicaments = c.getMedicaments().size();
-        assertEquals(10,combienDeMedicaments, "Categorie with code 1 should have 10 Medicaments");
+        assertEquals(7,combienDeMedicaments, "Categorie with code 98 should have 7 Medicaments");
 
         try {
             categorieRepository.delete(c);

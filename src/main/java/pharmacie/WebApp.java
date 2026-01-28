@@ -18,28 +18,4 @@ public class WebApp {
         SpringApplication.run(WebApp.class, args);
     }
 
-    @Bean
-    ModelMapper modelMapper() {
-        return new ModelMapper();
-    }
-
-    @Bean(initMethod = "start", destroyMethod = "stop")
-    public Server h2TcpServer() throws SQLException {
-        // démarre un serveur TCP H2 sur le port 9092 et autorise les connexions externes
-        // La BD est accessible sur jdbc:h2:tcp://localhost:9092/mem:testdb
-        return Server.createTcpServer("-tcp", "-tcpAllowOthers", "-tcpPort", "9092");
-    }
-
-    //	@Bean
-    public WebMvcConfigurer corsConfigurer() {
-        return new WebMvcConfigurer() {
-            @Override
-            public void addCorsMappings(@NonNull CorsRegistry registry) {
-                registry.addMapping("/services/commandes/expedier/*")
-                    .allowedOrigins("http://localhost:5173");
-                registry.addMapping("/services/commandes/ajouterLigne")
-                    .allowedOrigins("http://localhost:5173");
-            }
-        };
-    }
 }

@@ -1,13 +1,10 @@
 # Spring Boot Application - Gestion Pharmaceutique
 
-## Description
-Ce projet est une application Spring Boot destinée à une pharmacie centrale qui permet à des dispensaires de commander des médicaments. L'API fournie comprends la gestion des médicaments et des commandes pour les dispensaires. Elle utilise des entités JPA pour interagir avec une base de données, des services REST exposés via des contrôleurs, et des dépôts pour accéder aux données.
+## Conception et test d'un "Service métier"
 
-## Fonctionnalités
-- Gestion des médicaments, dispensaires, commandes et catégories de médicaments.
-- Suivi des statistiques de commandes par catégorie de médicaments.
-- Exposition des données via des services REST en JSON et XML.
-- Utilisation de Spring Data JPA pour accéder et manipuler les données.
+On se propose de développer le service métier permettant de gérer les commandes pour la pharmacie.
+Les spécifications précises du service à développer sont explicitées dans le javadoc des méthodes
+de la classe [CommandeService](./src/main/java/pharmacie/service/CommandeService.java). Les [tests unitaires](./src/test/java/pharmacie/service) fournis devront vérifier que ces règles métier sont bien respectées.
 
 ## Modèles de données
 
@@ -19,24 +16,12 @@ Spring Data JPA va générer automatiquement le *modèle logique de données* (r
 
 ![Modèle logique de données](./doc/modele_logique.png)
 
-## Structure du Code
-### Couche "Accès aux données"
-#### Entités
-Les entités représentent les tables de base de données et leur mapping avec JPA.
+Notes :
 
-- [Medicament](src/main/java/comptoirs/entity/Medicament.java): Représente les médicaments avec leurs informations (nom, prix, stock, image URL).
-- [Dispensaire](src/main/java/comptoirs/entity/Dispensaire.java): Représente les établissements de santé qui passent commande.
-- [Commande](src/main/java/comptoirs/entity/Commande.java): Représente les commandes de médicaments.
-- [Ligne](src/main/java/comptoirs/entity/Ligne.java): Représente les lignes de commande (médicament + quantité).
-- [Categorie](src/main/java/comptoirs/entity/Categorie.java): Représente les catégories de médicaments.
+- Dans la table `Produit`, le champ `unitesCommandées` représente le nombre d'unités "en commande", c'est à dire présentes dans des commandes qui n'ont pas encore été envoyées.
+- Dans la table `Produit`, le champ `unitesEnStock` représente le nombre d'unités "en stock". Contrainte métier : la quantité en stock ne doit jamais être inférieure à la quantité en commande.
+- Dans la table `Commande`, le champ `envoyeele` indique si la commande a été envoyée ou non (null si pas envoyée). Quand une commande est envoyée, la date d'envoi est enregistrée dans ce champ, les produits commandés ne sont plus "en stock" ni "en commande".
 
-#### Dépôts (Repositories)
-Les dépôts gèrent l'accès aux entités via Spring Data JPA.
-
-- [MedicamentRepository](src/main/java/comptoirs/dao/MedicamentRepository.java): Interface gérant les requêtes sur les entités `Medicament`.
-- [DispensaireRepository](src/main/java/comptoirs/dao/DispensaireRepository.java): Interface gérant les requêtes sur les entités `Dispensaire`.
-- [CommandeRepository](src/main/java/comptoirs/dao/CommandeRepository.java): Interface gérant les requêtes sur les entités `Commande`.
-- [LigneRepository](src/main/java/comptoirs/dao/LigneRepository.java): Interface gérant les requêtes sur les entités `Ligne`.
 
 ### Couche "Services métier"
 
@@ -44,32 +29,11 @@ Cette couche définit les services métier transactionnels qui utilisent la couc
 
 - [CommandeService](src/main/java/comptoirs/service/CommandeService.java): Gère les commandes de médicaments en assurant le respect des règles métier (vérification des stocks, calcul des totaux, gestion des dispensaires).
 
+## TODO
+1. Implementer les méthodes de la classe [`CommandeService`](./src/main/java/pharmacie/service/CommandeService.java).
+2. Ecrire les tests unitaires vérifiant que les règles métier sont bien respectées pour toutes les méthodes de la classe [`CommandeService`](./src/main/java/pharmacie/service/CommandeService.java).
 
-### Couche "Web"
-#### Contrôleurs REST
-Les contrôleurs exposent les points d'entrée REST pour interagir avec l'application.
-
-- [CommandeController](src/main/java/comptoirs/rest/CommandeController.java): Fournit une API web permettant l'accès au service métier [CommandeService](src/main/java/comptoirs/service/CommandeService.java).
-- [StatisticsRestController](src/main/java/comptoirs/rest/StatisticsRestController.java): Fournit des statistiques sur les médicaments par catégorie.
-- [SimpleRestController](src/main/java/comptoirs/rest/SimpleRestController.java): Fournit des endpoints simples pour interroger les catégories, médicaments et dispensaires.
-- une [API de télechargement d'images](doc/API_UPLOAD_IMAGE.md) est fournie pour renseigner les images des médicaments
-- L'application esn configurée pour permettre l'[accès Cross-Origin (CORS)](doc/CORS_CONFIGURATION.md) depuis n'importe quelle origine.
-
-#### Contrôleurs MVC
-- [StatsMVCController](src/main/java/comptoirs/mvc/StatsMVCController.java): Fournit des vues HTML avec Thymeleaf pour les statistiques.
-
-#### Documentation API
-L'application expose sa documentation OpenAPI/Swagger à l'adresse : `http://localhost:8989/swagger-ui.html`
-
-## Technologies Utilisées
-- **Java 21 LTS**
-- **Spring Boot 3.5.3**
-- **Spring Data JPA** avec Hibernate 6.6.18
-- **Jakarta EE** (Jakarta Persistence API 3.1.0)
-- **Lombok 1.18.42**
-- **SpringDoc OpenAPI 2.7.0** pour la documentation API
-- **H2 Database 2.3.232** (développement)
-- **PostgreSQL 42.7.7** (production)
+Note : les tests unitaires sont configurés pour utiliser un jeu de données spécifique, spécifié dans le fichier [application.properties](./src/test/resources/application.properties), qui référence le fichier [test-data.sql](./src/test/resources/test-data.sql).
 
 ## Démarrage de l'application
 
@@ -82,13 +46,8 @@ L'application expose sa documentation OpenAPI/Swagger à l'adresse : `http://loc
 mvn clean spring-boot:run
 ```
 
-L'application démarre sur le port **8989** : `http://localhost:8989`
+L'application démarre sur le port **8080** : [http://localhost:8080](http://localhost:8080)
 
-### Accéder à la documentation API
-Une fois l'application démarrée, accédez à Swagger UI :
-```
-http://localhost:8989/swagger-ui.html
-```
 
 ### Données de test
 L'application charge automatiquement des données de test au démarrage :
