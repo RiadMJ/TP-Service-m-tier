@@ -18,9 +18,9 @@ Spring Data JPA va générer automatiquement le *modèle logique de données* (r
 
 Notes :
 
-- Dans la table `Produit`, le champ `unitesCommandées` représente le nombre d'unités "en commande", c'est à dire présentes dans des commandes qui n'ont pas encore été envoyées.
+- Dans la table `Produit`, le champ `unitesCommandees` représente le nombre d'unités "en commande", c'est à dire présentes dans des commandes qui n'ont pas encore été envoyées.
 - Dans la table `Produit`, le champ `unitesEnStock` représente le nombre d'unités "en stock". Contrainte métier : la quantité en stock ne doit jamais être inférieure à la quantité en commande.
-- Dans la table `Commande`, le champ `envoyeele` indique si la commande a été envoyée ou non (null si pas envoyée). Quand une commande est envoyée, la date d'envoi est enregistrée dans ce champ, les produits commandés ne sont plus "en stock" ni "en commande".
+- Dans la table `Commande`, le champ `envoyeele` indique si la commande a été envoyée ou non (null si pas envoyée). Quand une commande est envoyée, la date d'envoi est enregistrée dans ce champ, les médicaments référencés dans la commande ne sont plus "en stock" ni "en commande".
 
 
 ### Couche "Services métier"
@@ -33,7 +33,7 @@ Cette couche définit les services métier transactionnels qui utilisent la couc
 1. Implementer les méthodes de la classe [`CommandeService`](./src/main/java/pharmacie/service/CommandeService.java).
 2. Ecrire les tests unitaires vérifiant que les règles métier sont bien respectées pour toutes les méthodes de la classe [`CommandeService`](./src/main/java/pharmacie/service/CommandeService.java).
 
-Note : les tests unitaires sont configurés pour utiliser un jeu de données spécifique, spécifié dans le fichier [application.properties](./src/test/resources/application.properties), qui référence le fichier [test-data.sql](./src/test/resources/test-data.sql).
+Note : les tests unitaires sont configurés pour utiliser un jeu de données spécifique, spécifié dans le fichier [application.properties](./src/test/resources/application.properties), qui référence le fichier [test_data.sql](./src/test/resources/test_data.sql).
 
 ## Démarrage de l'application
 
@@ -47,14 +47,6 @@ mvn clean spring-boot:run
 ```
 
 L'application démarre sur le port **8080** : [http://localhost:8080](http://localhost:8080)
-
-
-### Données de test
-L'application charge automatiquement des données de test au démarrage :
-- **10 catégories** de médicaments (Antalgiques, Anti-inflammatoires, Antibiotiques, etc.)
-- **100 médicaments** (10 par catégorie) avec URLs d'images Unsplash
-- **10 dispensaires** situés au Sénégal (Dakar, Saint-Louis, Thiès, etc.)
-- **8 commandes** avec lignes de commande
 
 ## Documentation
 Consultez la documentation officielle pour mieux comprendre les technologies utilisées dans ce projet :
