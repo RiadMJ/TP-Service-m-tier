@@ -6,8 +6,8 @@ import java.util.List;
 
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.constraints.Positive;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +23,7 @@ import pharmacie.entity.Ligne;
 @Validated // Les annotations de validation sont actives sur les méthodes de ce service
 // (ex: @Positive)
 public class CommandeService {
+
     // La couche "Service" utilise la couche "Accès aux données" pour effectuer les traitements
     private final CommandeRepository commandeDao;
     private final DispensaireRepository dispensaireDao;
@@ -39,11 +40,11 @@ public class CommandeService {
     }
 
     /**
-     * Service métier : Enregistre une nouvelle commande pour un dispensaire connu par sa clé
-     * Règles métier :
-     * - le dispensaire doit exister
-     * - On initialise l'adresse de livraison avec l'adresse du dispensaire
-     * - Si le dispensaire a déjà commandé plus de 100 articles, on lui offre une remise de 15%
+     * Service métier : Enregistre une nouvelle commande pour un dispensaire
+     * connu par sa clé Règles métier : - le dispensaire doit exister - On
+     * initialise l'adresse de livraison avec l'adresse du dispensaire - Si le
+     * dispensaire a déjà commandé plus de 100 articles, on lui offre une remise
+     * de 15%
      *
      * @param dispensaireCode la clé du dispensaire
      * @return la commande créée
@@ -84,24 +85,57 @@ public class CommandeService {
      * <pre>
      *
      * @param commandeNum la clé de la commande
-     * @param medicamentRef  la clé du médicament
-     * @param quantite    la quantité commandée (positive)
+     * @param medicamentRef la clé du médicament
+     * @param quantite la quantité commandée (positive)
      * @return la ligne de commande créée
-     * @throws java.util.NoSuchElementException                si la commande ou le
-     *                                                         médicament n'existe pas
-     * @throws IllegalStateException                           si il n'y a pas assez
-     *                                                         de stock, si la
-     *                                                         commande a déjà été
-     *                                                         envoyée, ou si le
-     *                                                         médicament est
-     *                                                         indisponible
-     * @throws jakarta.validation.ConstraintViolationException si la quantité n'est
-     *                                                         pas positive
+     * @throws java.util.NoSuchElementException si la commande ou le médicament
+     * n'existe pas
+     * @throws IllegalStateException si il n'y a pas assez de stock, si la
+     * commande a déjà été envoyée, ou si le médicament est indisponible
+     * @throws jakarta.validation.ConstraintViolationException si la quantité
+     * n'est pas positive
      */
     @Transactional
     public Ligne ajouterLigne(int commandeNum, int medicamentRef, @Positive int quantite) {
-        // TODO : implémenter la méthode
-        throw new UnsupportedOperationException("Not implemented yet");
+        // On récupère la commande
+        var commande = commandeDao.findById(commandeNum).orElseThrow();
+        // Vérification de l'état de la commande
+        if (commande.getEnvoyeele() != null) {
+            throw new IllegalStateException("La commande a déjà été envoyée");
+        }
+
+        // On récupère le médicament
+        var medicament = medicamentDao.findById(medicamentRef).orElseThrow();
+        // Vérification de la disponibilité du médicament
+        if (medicament.isIndisponible()) {
+            throw new IllegalStateException("Le médicament est indisponible");
+        }
+
+        // Vérification du stock
+        // Règle : La quantité en stock du médicament ne doit pas être inférieure au total des quantités commandées
+        if (medicament.getUnitesEnStock() < (medicament.getUnitesCommandees() + quantite)) {
+            throw new IllegalStateException("Stock insuffisant pour cette commande");
+        }
+
+        // On met à jour les unités commandées
+        medicament.setUnitesCommandees(medicament.getUnitesCommandees() + quantite);
+        // Pas besoin de medicamentDao.save(medicament) car on est dans une transaction
+
+        // On cherche une ligne existante pour ce médicament dans cette commande
+        var ligneExistante = ligneDao.findByCommandeAndMedicament(commande, medicament);
+
+        Ligne ligne;
+        if (ligneExistante.isPresent()) {
+            // Si le médicament est déjà présent dans la commande, les quantités sont additionnées
+            ligne = ligneExistante.get();
+            ligne.setQuantite(ligne.getQuantite() + quantite);
+        } else {
+            // Création d'une nouvelle ligne
+            ligne = new Ligne(commande, medicament, quantite);
+        }
+
+        // Sauvegarde de la ligne
+        return ligneDao.save(ligne);
     }
 
     /**
@@ -118,29 +152,51 @@ public class CommandeService {
      */
     @Transactional
     public void supprimerLigne(int id) {
-        // TODO : implémenter la méthode
-        throw new UnsupportedOperationException("Not implemented yet");
+        var ligne = ligneDao.findById(id).orElseThrow();
+        var commande = ligne.getCommande();
+
+        if (commande.getEnvoyeele() != null) {
+            throw new IllegalStateException("La commande a déjà été envoyée, impossible de supprimer une ligne");
+        }
+
+        var medicament = ligne.getMedicament();
+        medicament.setUnitesCommandees(medicament.getUnitesCommandees() - ligne.getQuantite());
+
+        ligneDao.delete(ligne);
     }
 
     /**
      * Service métier : Enregistre l'expédition d'une commande connue par sa clé
-     * Règles métier :
-     * - la commande doit exister
-     * - la commande ne doit pas être déjà envoyée (le champ 'envoyeele' doit être null)
-     * - On renseigne la date d'expédition (envoyeele) avec la date du jour
-     * - Pour chaque médicament dans les lignes de la commande :
-     * décrémente la quantité en stock (Medicament.unitesEnStock) de la quantité dans la commande
-     * décrémente la quantité commandée (Medicament.unitesCommandees) de la quantité dans la commande
+     * Règles métier : - la commande doit exister - la commande ne doit pas être
+     * déjà envoyée (le champ 'envoyeele' doit être null) - On renseigne la date
+     * d'expédition (envoyeele) avec la date du jour - Pour chaque médicament
+     * dans les lignes de la commande : décrémente la quantité en stock
+     * (Medicament.unitesEnStock) de la quantité dans la commande décrémente la
+     * quantité commandée (Medicament.unitesCommandees) de la quantité dans la
+     * commande
      *
      * @param commandeNum la clé de la commande
      * @return la commande mise à jour
      * @throws java.util.NoSuchElementException si la commande n'existe pas
-     * @throws IllegalStateException            si la commande a déjà été envoyée
+     * @throws IllegalStateException si la commande a déjà été envoyée
      */
     @Transactional
     public Commande enregistreExpedition(int commandeNum) {
-        // TODO : implémenter la méthode
-        throw new UnsupportedOperationException("Not implemented yet");
+        var commande = commandeDao.findById(commandeNum).orElseThrow();
+
+        if (commande.getEnvoyeele() != null) {
+            throw new IllegalStateException("La commande a déjà été envoyée");
+        }
+
+        commande.setEnvoyeele(LocalDate.now());
+
+        for (Ligne ligne : commande.getLignes()) {
+            var medicament = ligne.getMedicament();
+            medicament.setUnitesEnStock(medicament.getUnitesEnStock() - ligne.getQuantite());
+            medicament.setUnitesCommandees(medicament.getUnitesCommandees() - ligne.getQuantite());
+        }
+
+        return commandeDao.save(commande);
     }
 
     /**
